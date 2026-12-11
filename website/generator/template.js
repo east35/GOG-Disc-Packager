@@ -172,7 +172,6 @@ const HOLDER_ADDRESS =
 export function createRenderer(templateAssets) {
   const issues = new Set();
   let renderScale = 2;
-  let layoutScale = { x: 1, y: 1 };
   const make = (w, h, scale = renderScale) => {
     const c = document.createElement("canvas");
     c.width = Math.ceil(w * scale);
@@ -200,6 +199,9 @@ export function createRenderer(templateAssets) {
       ctx.translate(0, y * 2 + h);
       ctx.scale(1, -1);
     }
+    // Use the current image axes, including rotation on the case spine.
+    const { a, b, c, d } = ctx.getTransform();
+    const layoutScale = { x: Math.hypot(a, b), y: Math.hypot(c, d) };
     if (contain) {
       const s = Math.min(
         (w * layoutScale.x) / img.width,
@@ -633,7 +635,6 @@ export function createRenderer(templateAssets) {
       [c, ctx] = make(TEMPLATE.width * scale.x, TEMPLATE.height * scale.y);
     ctx.scale(scale.x, scale.y);
     const g = p.game;
-    layoutScale = scale;
     rect(ctx, 0, 0, 820, 504, "#fff");
     rect(ctx, geo.backX, 24, geo.trimWidth, 456, "#242424");
     if (images.fullWrap)
@@ -779,7 +780,6 @@ export function createRenderer(templateAssets) {
     return c;
   }
   function drawDisc(p, l, images, guides) {
-    layoutScale = { x: 1, y: 1 };
     const d = TEMPLATE.disc,
       [c, ctx] = make(d, d),
       g = p.game;
@@ -867,7 +867,6 @@ export function createRenderer(templateAssets) {
       scale = caseScale(p.case.format),
       [c, ctx] = make(TEMPLATE.width * scale.x, TEMPLATE.height * scale.y);
     ctx.scale(scale.x, scale.y);
-    layoutScale = scale;
     rect(ctx, 0, 0, 820, 504, "#fff");
     rect(ctx, geo.backX, 24, geo.trimWidth, 456, "#161616");
     if (p.game.artwork.interiorMode === "artwork" && images.interior) {
