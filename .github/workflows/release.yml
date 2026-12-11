@@ -9,7 +9,29 @@ permissions:
   contents: write
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Test Linux companion
+        run: dotnet run --project tests/GogDisc.CompanionTests -c Release
+      - name: Test and build artwork generator
+        working-directory: website
+        run: |
+          npm ci
+          node --test generator/*.test.js
+          npm run build
+
   release:
+    needs: validate
     runs-on: windows-latest
     env:
       SIGNING_CERTIFICATE_AVAILABLE: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}

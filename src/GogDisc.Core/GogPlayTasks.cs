@@ -25,10 +25,10 @@ public static class GogPlayTasks
                         {
                             string Text(string key) => entry.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                             if (!Text("category").Equals("game", StringComparison.OrdinalIgnoreCase) || !Text("type").Equals("FileTask", StringComparison.OrdinalIgnoreCase)) continue;
-                            var path = SafePaths.ResolveUnderRoot(root, Text("path"));
+                            var path = SafePaths.ResolveUnderRoot(root, Text("path").Replace('\\', '/'));
                             if (!File.Exists(path) || !System.IO.Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                             var working = Text("workingDir");
-                            var directory = string.IsNullOrWhiteSpace(working) || working == "." ? root : SafePaths.ResolveUnderRoot(root, working);
+                            var directory = string.IsNullOrWhiteSpace(working) || working == "." ? root : SafePaths.ResolveUnderRoot(root, working.Replace('\\', '/'));
                             if (!Directory.Exists(directory)) continue;
                             var primary = entry.TryGetProperty("isPrimary", out var flag) && flag.ValueKind == JsonValueKind.True;
                             var name = Text("name");

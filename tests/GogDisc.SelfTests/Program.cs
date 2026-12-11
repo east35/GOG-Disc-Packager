@@ -70,6 +70,7 @@ await Run("Single-disc inventory selection", TestSingleDiscInventorySelection);
 await Run("Package build and staging", TestBuildAndStage);
 await Run("Disc swap waits for the drive", TestDriveSettle);
 await Run("Path traversal rejection", TestPathSafety);
+await Run("Manifest validation", TestManifestValidation);
 await Run("Read-only runtime cache", TestReadOnlyCache);
 await Run("Incomplete and gapped families rejected", TestIncompleteFamilies);
 await Run("GOG Key Media package", TestKeyMediaPackage);
@@ -419,6 +420,32 @@ Task TestPathSafety()
     try { SafePaths.ResolveUnderRoot(fixture.Root, "..\\outside.exe"); }
     catch (InvalidDataException) { rejected = true; }
     True(rejected, "Traversal path was accepted.");
+    Throws<InvalidDataException>(() => SafePaths.ResolveUnderRoot(fixture.Root, "folder\\outside.exe"));
+    return Task.CompletedTask;
+}
+
+Task TestManifestValidation()
+{
+    using var fixture = new TempFixture();
+    var root = fixture.Directory("disc");
+    var package = new PackageManifest
+    {
+        SchemaVersion = 99,
+        PackageId = "future",
+        Title = "Future package",
+        RequiredDiscCount = 1,
+        TotalDiscCount = 1
+    };
+    var packageBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(package, JsonFiles.Options);
+    File.WriteAllBytes(Path.Combine(root, "package.json"), packageBytes);
+    JsonFiles.Write(Path.Combine(root, "disc.json"), new DiscManifest
+    {
+        PackageId = package.PackageId,
+        DiscNumber = 1,
+        TotalDiscCount = 1,
+        PackageManifestSha256 = Hashing.Sha256Bytes(packageBytes)
+    });
+    Throws<InvalidDataException>(() => DiscMedia.Load(root));
     return Task.CompletedTask;
 }
 
@@ -619,8 +646,11 @@ Task TestGogPlayTasks()
     fixture.File("game.exe", 8);
     fixture.File("expansion.exe", 8);
     fixture.File("language.exe", 8);
+    fixture.Directory("bin");
+    File.WriteAllText(Path.Combine(fixture.Root, "bin", "nested.exe"), "fixture");
     File.WriteAllText(Path.Combine(fixture.Root, "goggame-1.info"), """
     {"playTasks":[
+      {"name":"Nested","category":"game","type":"FileTask","path":"bin\\nested.exe","workingDir":"bin"},
       {"name":"Expansion","category":"game","type":"FileTask","path":"expansion.exe","arguments":"-mod expansion","workingDir":".","isPrimary":false},
       {"name":"Base game","category":"game","type":"FileTask","path":"game.exe","isPrimary":true},
       {"name":"Language","category":"tool","type":"FileTask","path":"language.exe"},
@@ -631,7 +661,8 @@ Task TestGogPlayTasks()
     """);
     File.WriteAllText(Path.Combine(fixture.Root, "goggame-bad.info"), "invalid json");
     var tasks = GogPlayTasks.Read(fixture.Root);
-    Equal(2, tasks.Count);
+    Equal(3, tasks.Count);
+    Equal(Path.Combine(fixture.Root, "bin"), tasks.Single(task => task.Name == "Nested").WorkingDirectory);
     Equal("Base game", tasks[0].Name);
     Equal("-mod expansion", tasks[1].Arguments);
     Equal(fixture.Root, tasks[1].WorkingDirectory);
