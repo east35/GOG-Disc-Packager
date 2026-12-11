@@ -93,7 +93,7 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="7">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True"
+                                                  RecognizesAccessKey="True" Margin="{TemplateBinding Padding}"
                                                   TextElement.Foreground="{TemplateBinding Foreground}"/>
                             </Border>
                             <Border x:Name="Overlay" Background="White" CornerRadius="7" Opacity="0"

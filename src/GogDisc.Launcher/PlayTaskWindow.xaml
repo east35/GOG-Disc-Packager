@@ -1,0 +1,25 @@
+<Window x:Class="GogDisc.Launcher.PlayTaskWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Choose a game" Width="580" Height="480" WindowStyle="None"
+ AllowsTransparency="True" Background="Transparent" FontFamily="Segoe UI"
+ Foreground="#111111" WindowStartupLocation="CenterOwner">
+ <Border Background="White" CornerRadius="14" BorderBrush="#D3D3D3" BorderThickness="1" Padding="24">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Grid MouseLeftButtonDown="Header_MouseLeftButtonDown" Background="Transparent" Margin="0,0,0,16">
+    <TextBlock Text="Choose a game to play" FontSize="24" FontWeight="SemiBold"/>
+    <Button Content="✕" Width="34" Height="34" HorizontalAlignment="Right" Style="{StaticResource SecondaryButton}" Padding="0" Click="Close_Click" ToolTip="Close"/>
+   </Grid>
+   <TextBlock x:Name="GameTitle" Grid.Row="1" TextWrapping="Wrap" Foreground="#6C6C6C" Margin="0,0,0,16"/>
+   <ListBox x:Name="TaskList" Grid.Row="2" DisplayMemberPath="Name" BorderBrush="#D3D3D3" Padding="8" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Padding" Value="12"/><Setter Property="FontSize" Value="14"/></Style></ListBox.ItemContainerStyle>
+   </ListBox>
+   <Grid Grid.Row="3" Margin="0,16,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Button Content="Close" IsCancel="True" Style="{StaticResource SecondaryButton}" Margin="0,0,12,0" Click="Close_Click"/>
+    <Button Grid.Column="1" Content="Play selected" IsDefault="True" Style="{StaticResource PrimaryButton}" Click="Play_Click"/>
+   </Grid>
+  </Grid>
+ </Border>
+</Window>

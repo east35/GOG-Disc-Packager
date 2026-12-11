@@ -63,6 +63,7 @@
                         Click="Overflow_Click" ToolTip="More options">
                     <Button.ContextMenu>
                         <ContextMenu Placement="Bottom">
+                            <MenuItem x:Name="MuteMusicMenuItem" Header="Mute music" IsCheckable="True" StaysOpenOnClick="True" Click="MuteMusic_Click"/>
                             <MenuItem x:Name="KeepOpenMenuItem" Header="Keep launcher open" IsCheckable="True"
                                       StaysOpenOnClick="True" Click="KeepOpenMenuItem_Click"/>
                         </ContextMenu>
@@ -74,7 +75,7 @@
                     </StackPanel>
                 </Button>
 
-                <Border Width="152" Height="211" HorizontalAlignment="Left" VerticalAlignment="Top"
+                <Border Width="152" Height="228" HorizontalAlignment="Left" VerticalAlignment="Top"
                         Margin="24,80,0,0" CornerRadius="9" Background="#ECECEC">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="17" ShadowDepth="7" Opacity="0.26"/>
@@ -83,9 +84,9 @@
                         <TextBlock x:Name="CoverPlaceholder" Text="COVER ART" Foreground="#888888"
                                    FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
                                    VerticalAlignment="Center"/>
-                        <Image x:Name="CoverImage" Width="152" Height="211" Stretch="UniformToFill">
+                        <Image x:Name="CoverImage" Width="152" Height="228" Stretch="UniformToFill">
                             <Image.Clip>
-                                <RectangleGeometry Rect="0,0,152,211" RadiusX="9" RadiusY="9"/>
+                                <RectangleGeometry Rect="0,0,152,228" RadiusX="9" RadiusY="9"/>
                             </Image.Clip>
                         </Image>
                     </Grid>

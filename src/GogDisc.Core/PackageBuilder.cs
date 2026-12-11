@@ -72,6 +72,10 @@ public static class PackageBuilder
             }
 
             foreach (var disc in request.Plan.Discs)
+                manifest.MusicFile = LauncherMusic.Copy(request.MusicFile, discDirectories[disc.Number],
+                    disc.CapacityBytes - disc.ReserveBytes - disc.UsedBytes + disc.LauncherAssetBytes);
+
+            foreach (var disc in request.Plan.Discs)
             {
                 foreach (var source in disc.Files)
                 {

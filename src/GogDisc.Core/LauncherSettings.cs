@@ -2,7 +2,9 @@ namespace GogDisc.Core;
 
 public sealed class LauncherSettings
 {
+    public bool MuteMusic { get; set; }
     public bool KeepOpenInBackground { get; set; }
+    public Dictionary<string, Dictionary<string, bool>> ExtraSelections { get; set; } = [];
 }
 
 public static class LauncherSettingsStore

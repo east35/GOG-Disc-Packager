@@ -56,6 +56,9 @@ if (args.Length >= 2 && args[0].Equals("--launcher-smoke", StringComparison.Ordi
 }
 
 var failures = new List<string>();
+await Run("GOG launch tasks", TestGogPlayTasks);
+await Run("Launcher music and extras preferences", TestLauncherPreferences);
+await Run("Music reservation across discs", TestMusicDiscPlanning);
 await Run("Natural sorting", TestNaturalSorting);
 await Run("Background horizontal positioning", TestBackgroundPositioning);
 await Run("Setup family scanning", TestSetupScanning);
@@ -460,6 +463,7 @@ async Task TestKeyMediaPackage()
     {
         Discs = [new KeyMediaDisc
         {
+            MusicFile = fixture.File("music.wav", 64),
             Product = new GogKeyProduct { ProductId = "1091507383", Slug = "test_game", Title = "Test Game", Language = "en", AvailableExtras = 0 }
         }],
         OutputDirectory = fixture.Directory("output"),
@@ -470,6 +474,8 @@ async Task TestKeyMediaPackage()
     Equal(0, result.Manifest.GogKeyProduct.AvailableExtras);
     var mediaRoot = Path.Combine(result.PackageDirectory, "Test Game (Game Key)");
     var media = DiscMedia.Load(mediaRoot);
+    Equal("launcher-music.wav", media.Package.MusicFile);
+    True(File.Exists(Path.Combine(mediaRoot, media.Package.MusicFile)), "Music was not packaged.");
     Equal(0, media.Package.Files.Count);
     True(!Directory.Exists(Path.Combine(mediaRoot, "Payload")), "Key Media unexpectedly contains a payload folder.");
     True(File.ReadAllText(Path.Combine(mediaRoot, "package.json")).Contains("1091507383"), "Product identity was not written.");
@@ -580,6 +586,75 @@ Task TestSingleDiscInventorySelection()
         True(ex.Message.Contains("No single disc", StringComparison.Ordinal),
             "The single-disc inventory failure did not explain the constraint.");
     }
+    return Task.CompletedTask;
+}
+
+async Task TestMusicDiscPlanning()
+{
+    using var fixture = new TempFixture();
+    var setup = fixture.File("setup_music.exe", 1600);
+    var music = fixture.File("track.mp3", 200);
+    var family = SetupFamilyScanner.Scan(setup);
+    var plan = DiscPlanner.Create(family, 1000, 100, LauncherMusic.GetSize(music));
+    Equal(3, plan.Discs.Count);
+    Equal(700L, plan.Discs[0].UsedBytes);
+    Equal(700L, plan.Discs[1].UsedBytes);
+    var mixed = DiscPlanner.CreateMixed(family, [new("A", "A", 1000, 100), new("B", "B", 1400, 100)], 200);
+    Equal(2, mixed.Discs.Count);
+    foreach (var disc in mixed.Discs)
+        True(disc.UsedBytes + 100 + 200 <= disc.CapacityBytes, "Music left a disc over capacity.");
+    var built = await PackageBuilder.BuildAsync(new PackageBuildRequest
+    {
+        Title = "Music plan", Version = "1", ProductType = PackageProductType.BaseGame,
+        SetupFamily = family, Plan = plan, MusicFile = music,
+        OutputDirectory = fixture.Directory("output"), LauncherExecutable = fixture.File("Launch.exe", 10)
+    });
+    foreach (var disc in Directory.GetDirectories(built.PackageDirectory))
+        True(File.Exists(Path.Combine(disc, "launcher-music.mp3")), "A disc was missing its music.");
+}
+
+Task TestGogPlayTasks()
+{
+    using var fixture = new TempFixture();
+    fixture.File("game.exe", 8);
+    fixture.File("expansion.exe", 8);
+    fixture.File("language.exe", 8);
+    File.WriteAllText(Path.Combine(fixture.Root, "goggame-1.info"), """
+    {"playTasks":[
+      {"name":"Expansion","category":"game","type":"FileTask","path":"expansion.exe","arguments":"-mod expansion","workingDir":".","isPrimary":false},
+      {"name":"Base game","category":"game","type":"FileTask","path":"game.exe","isPrimary":true},
+      {"name":"Language","category":"tool","type":"FileTask","path":"language.exe"},
+      {"category":"game","type":"FileTask","path":"../outside.exe"},
+      {"category":"game","type":"URLTask","path":"game.exe"},
+      {"category":"game","type":"FileTask","path":"missing.exe"}
+    ]}
+    """);
+    File.WriteAllText(Path.Combine(fixture.Root, "goggame-bad.info"), "invalid json");
+    var tasks = GogPlayTasks.Read(fixture.Root);
+    Equal(2, tasks.Count);
+    Equal("Base game", tasks[0].Name);
+    Equal("-mod expansion", tasks[1].Arguments);
+    Equal(fixture.Root, tasks[1].WorkingDirectory);
+    Equal(0, GogPlayTasks.Read(null).Count);
+    return Task.CompletedTask;
+}
+
+Task TestLauncherPreferences()
+{
+    using var fixture = new TempFixture();
+    var music = fixture.File("track.mp3", 32);
+    var output = fixture.Directory("disc");
+    Equal("launcher-music.mp3", LauncherMusic.Copy(music, output, 32));
+    True(File.ReadAllBytes(music).SequenceEqual(File.ReadAllBytes(Path.Combine(output, "launcher-music.mp3"))), "Music copy changed bytes.");
+    Throws<InvalidDataException>(() => LauncherMusic.Copy(music, output, 31));
+    Throws<InvalidDataException>(() => LauncherMusic.Copy(fixture.File("track.txt", 8), output));
+    Equal("", LauncherMusic.Copy(null, output));
+    var path = Path.Combine(fixture.Root, "settings.json");
+    var settings = new LauncherSettings { MuteMusic = true, ExtraSelections = new() { ["product-a"] = new() { ["extra-1"] = false, ["extra-2"] = true }, ["product-b"] = new() } };
+    JsonFiles.Write(path, settings);
+    var loaded = JsonFiles.Read<LauncherSettings>(path);
+    True(loaded.MuteMusic && !loaded.ExtraSelections["product-a"]["extra-1"] && loaded.ExtraSelections["product-a"]["extra-2"], "Preferences did not survive reopening.");
+    True(loaded.ExtraSelections["product-b"].Count == 0, "Product selections leaked.");
     return Task.CompletedTask;
 }
 

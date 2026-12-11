@@ -88,6 +88,9 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
+                <TextBlock Grid.Row="11" Text="Launcher music" VerticalAlignment="Center"/>
+                <TextBox Grid.Row="11" Grid.Column="1" x:Name="MusicBox" ToolTip="Optional MP3 or WAV; plays while the launcher is open."/>
+                <Button Grid.Row="11" Grid.Column="2" Content="Browse…" Click="BrowseMusic_Click"/>
                 <TextBlock x:Name="SetupLabel" Grid.Row="0" Text="GOG setup" VerticalAlignment="Top" Margin="0,8,0,0"/>
                 <StackPanel Grid.Row="0" Grid.Column="1">
                     <TextBox x:Name="SetupBox"/>

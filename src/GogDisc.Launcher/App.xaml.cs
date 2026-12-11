@@ -21,6 +21,12 @@ public partial class App : Application
         try
         {
             var args = ArgumentMap.Parse(e.Args);
+            if (args.ContainsKey("preview-extras") || args.ContainsKey("preview-play-targets"))
+            {
+                LauncherPreviews.Show(args.ContainsKey("preview-extras"));
+                Shutdown(0);
+                return;
+            }
             if (args.ContainsKey("self-test"))
             {
                 DiscMedia.Load(args.GetValueOrDefault("disc-root") ?? AppContext.BaseDirectory);
@@ -94,7 +100,7 @@ public partial class App : Application
 
         var packagePath = Path.Combine(runtimeRoot, "package.json");
         CacheFiles.Copy(Path.Combine(media.Root, "package.json"), packagePath);
-        foreach (var asset in new[] { media.Package.BackgroundFile, media.Package.CoverFile, media.Package.IconFile })
+        foreach (var asset in new[] { media.Package.BackgroundFile, media.Package.CoverFile, media.Package.IconFile, media.Package.MusicFile })
         {
             if (string.IsNullOrWhiteSpace(asset)) continue;
             var source = SafePaths.ResolveUnderRoot(media.Root, asset);

@@ -92,6 +92,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void BrowseMusic_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "Audio (*.mp3;*.wav)|*.mp3;*.wav" };
+        if (dialog.ShowDialog() == true) MusicBox.Text = dialog.FileName;
+    }
+
     private void BrowseCover_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Cover art (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg" };
@@ -344,11 +350,11 @@ public partial class MainWindow : Window
                     var inventory = GetMediaInventory();
                     if (inventory.Count == 0)
                         throw new InvalidOperationException("Add at least one blank disc to your inventory.");
-                    inventoryMedia = MediaCatalog.SuggestSingle(_collection.TotalBytes, inventory);
+                    inventoryMedia = MediaCatalog.SuggestSingle(_collection.TotalBytes + LauncherMusic.GetSize(EmptyToNull(MusicBox.Text)), inventory);
                     _selectedInventoryMedia = [inventoryMedia];
                 }
                 var capacity = inventoryMedia?.CapacityBytes ?? GetCapacity();
-                var reserve = inventoryMedia?.ReserveBytes ?? GetReserve();
+                var reserve = (inventoryMedia?.ReserveBytes ?? GetReserve()) + LauncherMusic.GetSize(EmptyToNull(MusicBox.Text));
                 if (_collection.TotalBytes + reserve > capacity)
                     throw new InvalidDataException($"The collection payload plus safety reserve is {FormatBytes(_collection.TotalBytes + reserve)}, larger than the selected {FormatBytes(capacity)} disc.");
                 SummaryText.Text =
@@ -367,7 +373,11 @@ public partial class MainWindow : Window
                 var inventory = GetMediaInventory();
                 if (inventory.Count == 0)
                     throw new InvalidOperationException("Add at least one blank disc to your inventory.");
-                var suggestions = MediaCatalog.SuggestOptions(_family.InstallerBytes + _family.ExtrasBytes, inventory);
+                var musicBytes = LauncherMusic.GetSize(EmptyToNull(MusicBox.Text));
+                var planningInventory = inventory.Select(item => new MediaInventoryItem(
+                    item.Media with { ReserveBytes = item.Media.ReserveBytes + musicBytes }, item.Count))
+                    .Where(item => item.Media.UsableBytes > 0).ToList();
+                var suggestions = MediaCatalog.SuggestOptions(_family.InstallerBytes + _family.ExtrasBytes, planningInventory);
                 var cachedSuggestion = _selectedInventoryMedia is null ? null : suggestions.FirstOrDefault(option =>
                     option.Discs.Select(disc => disc.Id).SequenceEqual(_selectedInventoryMedia.Select(disc => disc.Id)));
                 var suggestion = cachedSuggestion ?? suggestions[0];
@@ -382,15 +392,15 @@ public partial class MainWindow : Window
                     }
                     suggestion = picker.SelectedSuggestion;
                 }
-                _selectedInventoryMedia = suggestion.Discs;
-                _plan = DiscPlanner.CreateMixed(_family, suggestion.Discs);
+                _selectedInventoryMedia = suggestion.Discs.Select(disc => inventory.Single(item => item.Media.Id == disc.Id).Media).ToList();
+                _plan = DiscPlanner.CreateMixed(_family, _selectedInventoryMedia, musicBytes);
                 economySuggestion =
                     $"Chosen inventory layout: {suggestion.Summary}\n" +
                     $"Combined usable space: {FormatBytes(suggestion.UsableBytes)}; unused: {FormatBytes(suggestion.UnusedBytes)}\n";
             }
             else
             {
-                _plan = DiscPlanner.Create(_family, GetCapacity(), GetReserve());
+                _plan = DiscPlanner.Create(_family, GetCapacity(), GetReserve(), LauncherMusic.GetSize(EmptyToNull(MusicBox.Text)));
             }
             var excluded = _family.ExcludedPatches.Count == 0
                 ? "No historical patch executables found."
@@ -524,6 +534,7 @@ public partial class MainWindow : Window
                         Product = disc,
                         BackgroundImage = art.BackgroundImage,
                         CoverImage = art.CoverImage,
+                        MusicFile = EmptyToNull(MusicBox.Text),
                         IconImage = IconPreparation.Prepare(art.IconImage, out _)
                     }
                     : new KeyMediaDisc
@@ -532,7 +543,8 @@ public partial class MainWindow : Window
                         BackgroundImage = EmptyToNull(BackgroundBox.Text),
                         BackgroundHorizontalPosition = BackgroundPositionSlider.Value / 100d,
                         CoverImage = EmptyToNull(CoverBox.Text),
-                        IconImage = preparedIcon
+                        MusicFile = EmptyToNull(MusicBox.Text),
+                    IconImage = preparedIcon
                     }).ToList();
                 var keyResult = await KeyMediaBuilder.BuildAsync(new KeyMediaBuildRequest
                 {
@@ -572,6 +584,7 @@ public partial class MainWindow : Window
                     BackgroundImage = EmptyToNull(BackgroundBox.Text),
                     BackgroundHorizontalPosition = BackgroundPositionSlider.Value / 100d,
                     CoverImage = EmptyToNull(CoverBox.Text),
+                    MusicFile = EmptyToNull(MusicBox.Text),
                     IconImage = preparedIcon
                 }, progress, _cancellation.Token);
                 CompleteBuild(collectionResult);
@@ -589,7 +602,8 @@ public partial class MainWindow : Window
                 BackgroundImage = EmptyToNull(BackgroundBox.Text),
                 BackgroundHorizontalPosition = BackgroundPositionSlider.Value / 100d,
                 CoverImage = EmptyToNull(CoverBox.Text),
-                IconImage = preparedIcon
+                MusicFile = EmptyToNull(MusicBox.Text),
+                    IconImage = preparedIcon
             }, progress, _cancellation.Token);
             CompleteBuild(result);
         }
@@ -699,6 +713,7 @@ public partial class MainWindow : Window
         BackgroundBox.Clear();
         BackgroundPositionSlider.Value = 50;
         CoverBox.Clear();
+        MusicBox.Clear();
         IconBox.Clear();
         SummaryText.Text = "Select a stock setup_*.exe, then scan the package.";
         BuildProgress.Value = 0;

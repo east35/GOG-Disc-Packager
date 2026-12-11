@@ -15,6 +15,18 @@ game when you install it.
 > with or endorsed by GOG, CD Projekt, or any publisher. You must own the games
 > you package and provide your own installers and artwork.
 
+Covers use a 2:3 frame, matching 600×900 SteamGridDB artwork. Optional launcher
+music loops while the launcher is open; use **More → Mute music** to mute it.
+Key Media extras support **Select all** and **Deselect all**, and remember your
+choices per product, including when you close the picker without downloading.
+For installed games with multiple GOG game launch tasks, **Play** opens a menu
+of available games or expansions and preserves their launch arguments.
+
+To preview the launcher pickers without a GOG account or an installed game, run
+`LauncherPayload\Launch.exe --preview-extras` or
+`LauncherPayload\Launch.exe --preview-play-targets` from a published build.
+Preview selections do not download files or launch games.
+
 ## Choose a package type
 
 | | Offline installer discs | GOG Key Media |
@@ -32,7 +44,7 @@ turning the installation into a reusable offline backup.
 1. Download and extract the [latest release](https://github.com/east35/GOG-Disc-Packager/releases/latest), then run `GOG Disc Packager.exe`.
 2. Choose **Offline installer media** and select the game's original GOG `setup_*.exe`. Matching `.bin` files are found automatically.
 3. The media picker defaults to **Use my disc inventory**. Manage or clear saved blank-media quantities in a separate window, or choose a fixed disc type or custom capacity instead. After scanning, choose among valid layouts by disc count, case capacity, media combination, and unused space. Once a build succeeds, the app can deduct the selected blanks with your confirmation.
-4. Optionally add extras and custom background, cover, and icon artwork.
+4. Optionally add extras, custom background, cover, and icon artwork, and MP3/WAV launcher music.
 5. Choose an output folder, select **Scan package**, review the proposed layout, then select **Build disc folders**.
 6. Burn the **contents** of each generated disc folder—not the folder itself—to its own disc or ISO. A single disc is named after the game; a set is named `Title - Disc 1`, `Title - Disc 2`, and so on.
 

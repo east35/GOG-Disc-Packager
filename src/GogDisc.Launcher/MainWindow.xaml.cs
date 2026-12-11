@@ -48,6 +48,8 @@ public partial class MainWindow : Window
     private TaskCompletionSource<string?>? _authenticationCodeCompletion;
     private readonly LauncherSettings _launcherSettings;
 
+    private readonly MediaPlayer _music = new();
+
     private bool IsKeyMedia => _package.DeploymentType == PackageDeploymentType.GogKeyMedia;
 
     /// <summary>Some GOG products ship only as offline installers; for those the backup path is the only one that works.</summary>
@@ -82,6 +84,7 @@ public partial class MainWindow : Window
             ? Visibility.Visible : Visibility.Collapsed;
         ShowPackageHeader();
         LoadArtwork();
+        StartMusic();
         BuildDiscLabels();
         RefreshHome();
         Activated += MainWindow_Activated;
@@ -97,6 +100,38 @@ public partial class MainWindow : Window
     {
         if (_operation is null && !_uninstallerRunning)
             RefreshHome();
+    }
+
+    private void StartMusic()
+    {
+        MuteMusicMenuItem.IsChecked = _launcherSettings.MuteMusic;
+        MuteMusicMenuItem.Visibility = string.IsNullOrWhiteSpace(_package.MusicFile) ? Visibility.Collapsed : Visibility.Visible;
+        if (string.IsNullOrWhiteSpace(_package.MusicFile)) return;
+        try
+        {
+            var path = SafePaths.ResolveUnderRoot(_cacheRoot, _package.MusicFile);
+            if (!File.Exists(path)) return;
+            _music.IsMuted = _launcherSettings.MuteMusic;
+            _music.Volume = 0.35;
+            _music.MediaEnded += (_, _) => { _music.Position = TimeSpan.Zero; _music.Play(); };
+            _music.MediaFailed += (_, e) => _log.Write("Could not play launcher music: " + e.ErrorException.Message);
+            Closed += (_, _) => _music.Close();
+            _music.Open(new Uri(path));
+            _music.Play();
+        }
+        catch (Exception ex) { _log.Write("Could not open launcher music: " + ex.Message); }
+    }
+
+    private void MuteMusic_Click(object sender, RoutedEventArgs e)
+    {
+        _music.IsMuted = MuteMusicMenuItem.IsChecked;
+        try
+        {
+            var latest = LauncherSettingsStore.Load();
+            latest.MuteMusic = _music.IsMuted;
+            LauncherSettingsStore.Save(latest);
+        }
+        catch (Exception ex) { _log.Write("Could not save music preference: " + ex.Message); }
     }
 
     private void LoadArtwork()
@@ -543,7 +578,7 @@ public partial class MainWindow : Window
             ConfirmAddOnInstallation(target);
             return;
         }
-        var executable = FindGameExecutable(target)
+        var executable = GogPlayTasks.Read(target).FirstOrDefault()?.Path ?? FindGameExecutable(target)
             ?? throw new InvalidOperationException("The GOG download completed, but no installed game executable was found.");
         KeyInstallOwnership.Mark(target, _package);
         _installState = InstallDiscovery.SaveManualTarget(_package, executable, target);
@@ -741,6 +776,8 @@ public partial class MainWindow : Window
         }
 
         _installState = InstallDiscovery.Discover(_package);
+        if (GogPlayTasks.Read(target).FirstOrDefault() is { } installedTask)
+            _installState = InstallDiscovery.SaveManualTarget(_package, installedTask.Path, target);
         if (_installState is null || string.IsNullOrWhiteSpace(_installState.PlayTarget) || !File.Exists(_installState.PlayTarget))
         {
             var dialog = new OpenFileDialog
@@ -933,12 +970,34 @@ public partial class MainWindow : Window
         }
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(_installState.PlayTarget)
+            var tasks = GogPlayTasks.Read(_installState.InstallLocation);
+            GogPlayTask? task = tasks.FirstOrDefault();
+            if (tasks.Count > 1)
+            {
+                var picker = new PlayTaskWindow(_package.Title, tasks) { Owner = this };
+                if (picker.ShowDialog() == true) LaunchGameTask(picker.Selected);
+                return;
+            }
+            LaunchGameTask(task);
+        }
+        catch (Exception ex)
+        {
+            _log.Write("Could not launch game: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Game couldn’t start", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void LaunchGameTask(GogPlayTask? task)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(task?.Path ?? _installState!.PlayTarget!)
             {
                 UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(_installState.PlayTarget)!
+                Arguments = task?.Arguments ?? "",
+                WorkingDirectory = task?.WorkingDirectory ?? Path.GetDirectoryName(_installState!.PlayTarget!)!
             }) ?? throw new InvalidOperationException("Windows could not start the game.");
-            _log.Write($"Launched game: {_installState.PlayTarget}");
+            _log.Write($"Launched game: {task?.Path ?? _installState?.PlayTarget}");
             if (!_launcherSettings.KeepOpenInBackground) Close();
         }
         catch (Exception ex)
@@ -1109,15 +1168,16 @@ public partial class MainWindow : Window
 
     private IReadOnlyList<GogAccountFile> SelectExtras(IReadOnlyList<GogAccountFile> extras)
     {
-        var checks = extras.Select(extra => (Extra: extra, Box: new CheckBox { Content = extra.Name, IsChecked = true, Margin = new Thickness(4) })).ToList();
-        var list = new StackPanel { Margin = new Thickness(12) };
-        foreach (var item in checks) list.Children.Add(item.Box);
-        var ok = new Button { Content = "Download selected", IsDefault = true, Margin = new Thickness(12), Width = 150 };
-        var root = new DockPanel(); DockPanel.SetDock(ok, Dock.Bottom); root.Children.Add(ok);
-        root.Children.Add(new ScrollViewer { Content = list, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        var dialog = new Window { Title = $"Extras for {_package.Title}", Owner = this, Content = root, Width = 520, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        ok.Click += (_, _) => dialog.DialogResult = true;
-        return dialog.ShowDialog() == true ? checks.Where(item => item.Box.IsChecked == true).Select(item => item.Extra).ToList() : [];
+        var productId = _package.GogKeyProduct!.ProductId;
+        var settings = LauncherSettingsStore.Load();
+        var saved = settings.ExtraSelections.GetValueOrDefault(productId) ?? [];
+        var dialog = new ExtrasWindow(_package.Title, extras, saved) { Owner = this };
+        var accepted = dialog.ShowDialog() == true;
+        // Closing the picker also remembers edits, without starting a download.
+        settings.ExtraSelections[productId] = dialog.SelectionState;
+        try { LauncherSettingsStore.Save(settings); }
+        catch (Exception ex) { _log.Write("Could not save extras selection: " + ex.Message); }
+        return accepted ? dialog.Selected : [];
     }
 
     private void RefreshCollection()
@@ -1184,6 +1244,7 @@ public partial class MainWindow : Window
         BackgroundHorizontalPosition = _collection.BackgroundHorizontalPosition,
         CoverFile = _collection.CoverFile,
         IconFile = _collection.IconFile,
+        MusicFile = _collection.MusicFile,
         DiscLayout = _collection.DiscLayout,
         // Rebuild a specific identity even for older manifests whose detection name was only a folder label.
         InstallDetectionNames = [SetupNameParser.CollectionGameTitle(_collection!.Title, game.Title, game.InstallerRelativePath)],
@@ -1236,7 +1297,7 @@ public partial class MainWindow : Window
     private void KeepOpenMenuItem_Click(object sender, RoutedEventArgs e)
     {
         _launcherSettings.KeepOpenInBackground = KeepOpenMenuItem.IsChecked;
-        try { LauncherSettingsStore.Save(_launcherSettings); }
+        try { var latest = LauncherSettingsStore.Load(); latest.KeepOpenInBackground = _launcherSettings.KeepOpenInBackground; LauncherSettingsStore.Save(latest); }
         catch (Exception ex) { _log.Write("Could not save launcher preference: " + ex.Message); }
     }
 

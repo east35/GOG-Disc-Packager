@@ -99,6 +99,8 @@ public static class InstallDiscovery
 
     private static string? FindPlayTarget(string[] names, string? installLocation, string? displayIcon)
     {
+        var gogTask = GogPlayTasks.Read(installLocation).FirstOrDefault();
+        if (gogTask is not null) return gogTask.Path;
         var shortcut = FindShortcut(names);
         if (shortcut is not null) return shortcut;
         if (File.Exists(displayIcon) && IsLaunchable(displayIcon!) && !IsUtilityExecutable(displayIcon!)) return displayIcon;

@@ -17,20 +17,22 @@ public static class DiscPlanner
     public const long Bd100CapacityBytes = 100_000_000_000L;
     public const long Bd128CapacityBytes = 128_000_000_000L;
 
-    public static PackagePlan Create(SetupFamily family, long capacityBytes, long reserveBytes = DefaultReserveBytes)
+    public static PackagePlan Create(SetupFamily family, long capacityBytes, long reserveBytes = DefaultReserveBytes, long launcherAssetBytes = 0)
     {
-        ValidateCapacity(capacityBytes, reserveBytes);
-        var usable = capacityBytes - reserveBytes;
+        if (launcherAssetBytes < 0) throw new ArgumentOutOfRangeException(nameof(launcherAssetBytes));
+        ValidateCapacity(capacityBytes, checked(reserveBytes + launcherAssetBytes));
+        var usable = capacityBytes - reserveBytes - launcherAssetBytes;
         var total = family.InstallerBytes + family.ExtrasBytes;
         var count = Math.Max(1, (int)Math.Ceiling(total / (double)usable));
         var media = new OpticalMediaType("CUSTOM", MediaName(capacityBytes), capacityBytes, reserveBytes);
-        return CreateMixed(family, Enumerable.Repeat(media, count).ToList());
+        return CreateMixed(family, Enumerable.Repeat(media, count).ToList(), launcherAssetBytes);
     }
 
-    public static PackagePlan CreateMixed(SetupFamily family, IReadOnlyList<OpticalMediaType> media)
+    public static PackagePlan CreateMixed(SetupFamily family, IReadOnlyList<OpticalMediaType> media, long launcherAssetBytes = 0)
     {
         if (media.Count == 0) throw new InvalidDataException("No media was selected.");
-        foreach (var disc in media) ValidateCapacity(disc.CapacityBytes, disc.ReserveBytes);
+        if (launcherAssetBytes < 0) throw new ArgumentOutOfRangeException(nameof(launcherAssetBytes));
+        foreach (var disc in media) ValidateCapacity(disc.CapacityBytes, checked(disc.ReserveBytes + launcherAssetBytes));
 
         var discs = new List<PlannedDisc>();
         var mediaIndex = 0;
@@ -91,7 +93,8 @@ public static class DiscPlanner
                 Role = role,
                 MediaName = selected.DisplayName,
                 CapacityBytes = selected.CapacityBytes,
-                ReserveBytes = selected.ReserveBytes
+                ReserveBytes = selected.ReserveBytes + launcherAssetBytes,
+                LauncherAssetBytes = launcherAssetBytes
             };
             discs.Add(disc);
             return disc;

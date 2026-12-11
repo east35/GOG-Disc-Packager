@@ -95,6 +95,7 @@ public sealed class PackageManifest
     public double BackgroundHorizontalPosition { get; set; } = 0.5;
     public string CoverFile { get; set; } = "";
     public string IconFile { get; set; } = "game.ico";
+    public string MusicFile { get; set; } = "";
     public string ExtrasRelativePath { get; set; } = "Extras";
     public List<PackageDiscInfo> DiscLayout { get; set; } = [];
     public List<string> InstallDetectionNames { get; set; } = [];
@@ -120,6 +121,7 @@ public sealed class KeyMediaDisc
     public double BackgroundHorizontalPosition { get; init; } = 0.5;
     public string? CoverImage { get; init; }
     public string? IconImage { get; init; }
+    public string? MusicFile { get; init; }
 }
 
 public sealed class KeyMediaBuildRequest
@@ -233,6 +235,7 @@ public sealed class CollectionBuildRequest
     public double BackgroundHorizontalPosition { get; init; } = 0.5;
     public string? CoverImage { get; init; }
     public string? IconImage { get; init; }
+    public string? MusicFile { get; init; }
 }
 
 public sealed class PlannedDisc
@@ -241,6 +244,7 @@ public sealed class PlannedDisc
     public required string MediaName { get; init; }
     public required long CapacityBytes { get; init; }
     public required long ReserveBytes { get; init; }
+    public long LauncherAssetBytes { get; init; }
     public DiscRole Role { get; set; }
     public List<SourcePackageFile> Files { get; } = [];
     public long UsedBytes => Files.Sum(file => file.Size);
@@ -267,6 +271,7 @@ public sealed class PackageBuildRequest
     public double BackgroundHorizontalPosition { get; init; } = 0.5;
     public string? CoverImage { get; init; }
     public string? IconImage { get; init; }
+    public string? MusicFile { get; init; }
 }
 
 public sealed record PackagingProgress(

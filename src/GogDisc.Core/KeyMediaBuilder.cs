@@ -83,6 +83,7 @@ public static class KeyMediaBuilder
         CopyArtwork(disc.BackgroundImage, "background", mediaRoot, name => manifest.BackgroundFile = name);
         CopyArtwork(disc.CoverImage, "cover", mediaRoot, name => manifest.CoverFile = name);
 
+        manifest.MusicFile = LauncherMusic.Copy(disc.MusicFile, mediaRoot);
         var packageBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, JsonFiles.Options);
         await File.WriteAllBytesAsync(Path.Combine(mediaRoot, "package.json"), packageBytes, cancellationToken);
         JsonFiles.Write(Path.Combine(mediaRoot, "disc.json"), new DiscManifest

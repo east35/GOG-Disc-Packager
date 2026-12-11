@@ -45,6 +45,8 @@ public static class CollectionBuilder
             CopyArtwork(request.BackgroundImage, "background", name => manifest.BackgroundFile = name);
             CopyArtwork(request.CoverImage, "cover", name => manifest.CoverFile = name);
 
+            manifest.MusicFile = LauncherMusic.Copy(request.MusicFile, discRoot,
+                request.CapacityBytes - request.ReserveBytes - request.Collection.TotalBytes);
             long completed = 0;
             foreach (var game in request.Collection.Games)
             {
