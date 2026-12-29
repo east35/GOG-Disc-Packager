@@ -29,6 +29,7 @@ function canvasDocument(logo, draws) {
         if (image === logo) draws.push({
           width: width * Math.hypot(matrix[0], matrix[1]),
           height: height * Math.hypot(matrix[2], matrix[3]),
+          flipped: matrix[0] * matrix[3] - matrix[1] * matrix[2] < 0,
         });
       },
     }, { get(target, key) { return key in target ? target[key] : () => {}; } });
@@ -56,6 +57,24 @@ test('logos keep their proportions on front, rotated spine, and disc in previews
             `${format}/${spine}/${mode} logo ${index} has ratio ${draw.width / draw.height}`);
         }
       }
+    }
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document;
+    else globalThis.document = originalDocument;
+  }
+});
+
+test('upside-down CD logo assets are flipped upright on the case and disc', () => {
+  const originalDocument = globalThis.document;
+  try {
+    for (const type of ['cd', 'dvd', 'blu-ray']) for (const color of ['black', 'white']) {
+      const mark = { width: 400, height: 200 }, draws = [];
+      globalThis.document = canvasDocument(mark, draws);
+      const project = newProject();
+      project.media.type = type;
+      project.game.artwork.mediaMarkColor = color;
+      createRenderer({ [type]: mark, [`${type}-${color}`]: mark }).render(project, {});
+      assert.deepEqual(draws.map(draw => draw.flipped), [type === 'cd', type === 'cd'], `${type}/${color}`);
     }
   } finally {
     if (originalDocument === undefined) delete globalThis.document;
