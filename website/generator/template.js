@@ -795,8 +795,9 @@ export function createRenderer(templateAssets) {
     });
     title(ctx, p, images, 67, 29, 204, 60, "disc");
     rating(ctx, g, 33, 109, 46, 65);
-    icon(ctx, `${p.media.type}-${g.artwork.mediaMarkColor || "black"}`, 259, 163, 46, 20);
     const cd = p.media.type === "cd";
+    // The CD logo assets are stored upside down, as on the case back.
+    icon(ctx, `${p.media.type}-${g.artwork.mediaMarkColor || "black"}`, 259, 163, 46, 20, cd);
     const legalY = cd ? 236 : 219,
       legalWidth = cd ? 236 : 168;
     copy(
